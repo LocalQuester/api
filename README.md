@@ -87,3 +87,7 @@ docker compose config --quiet
 GitHub Actions는 PostGIS 서비스 DB에 마이그레이션을 적용하고 공간 컬럼까지 확인합니다. CI에서는 서비스 DB의 5432 포트를 명시하며 로컬 Compose의 5433 설정과 분리됩니다. 인증 만료 기록 정리와 시간 제한도 임시 검증 DB에서 확인합니다.
 
 일반 작업은 develop에 squash로 병합하며, 배포는 별도 배포 이슈와 develop → main PR을 통해 merge commit으로 반영합니다.
+
+## GCP 배포
+
+도메인 없이 Cloud Run 기본 주소로 시작하는 절차는 [docs/gcp-deploy.md](docs/gcp-deploy.md)를 참고합니다. Docker 이미지는 API 서버와 일회성 DB 마이그레이션 작업에 함께 사용합니다.
