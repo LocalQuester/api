@@ -36,6 +36,20 @@
       "when": 1795456028944,
       "tag": "0004_nickname-policy",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797086627405,
+      "tag": "0005_receipt-stamps",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797089856007,
+      "tag": "0006_receipt-stamps-region",
+      "breakpoints": true
     }
   ]
 }

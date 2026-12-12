@@ -40,3 +40,14 @@ export const places = pgTable('places', {
   location: geometry('location', { type: 'point', mode: 'xy', srid: 4326 }).notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [index('places_location_gist_idx').using('gist', table.location)]);
+
+export const receiptStamps = pgTable('receipt_stamps', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  storeName: text('store_name'),
+  bizNum: text('biz_num').notNull(),
+  paidAt: text('paid_at').notNull(),
+  address: text('address'),
+  region: text('region'),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [uniqueIndex('receipt_stamps_receipt_unique').on(table.bizNum, table.paidAt)]);
