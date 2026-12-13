@@ -51,3 +51,11 @@ export const receiptStamps = pgTable('receipt_stamps', {
   region: text('region'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [uniqueIndex('receipt_stamps_receipt_unique').on(table.bizNum, table.paidAt)]);
+
+export const residentCards = pgTable('resident_cards', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  regionId: text('region_id').notNull(),
+  region: text('region').notNull(),
+  issuedAt: timestamp('issued_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [uniqueIndex('resident_cards_user_region_unique').on(table.userId, table.region)]);
