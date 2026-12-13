@@ -1,0 +1,1 @@
+ALTER TABLE "receipt_stamps" ADD COLUMN "region" text;

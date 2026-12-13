@@ -1,7 +1,10 @@
 import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
+import multipart from '@fastify/multipart';
 import { authRoutes } from './auth/routes.js';
 import { nicknameRoutes } from './nickname/routes.js';
+import { receiptRoutes } from './receipts/routes.js';
+import { residentCardRoutes } from './resident-cards/routes.js';
 
 import { courseRoutes } from './courses/routes.js';
 
@@ -18,6 +21,9 @@ export function buildApp() {
   app.register(authRoutes);
   app.register(nicknameRoutes);
   app.register(courseRoutes);
+  app.register(multipart, { limits: { fileSize: 10 * 1024 * 1024 } });
+  app.register(receiptRoutes);
+  app.register(residentCardRoutes);
 
   app.get('/health', async () => ({ status: 'ok' }));
 
