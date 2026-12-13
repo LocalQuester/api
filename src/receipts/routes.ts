@@ -12,6 +12,11 @@ async function sessionUser(request: FastifyRequest) {
   return token ? getSessionUser(token) : null;
 }
 
+// 한국 날짜 'YYYY-MM-DD' (UTC에 9시간을 더해서 날짜만 자른다)
+function kstDate(date: Date) {
+  return new Date(date.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
 export async function receiptRoutes(app: FastifyInstance) {
   app.post<{ Querystring: { region?: string } }>('/receipts/scan', async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
@@ -40,7 +45,7 @@ export async function receiptRoutes(app: FastifyInstance) {
     // 5) 웹이 기다리는 모양으로 응답 (지역 시·군은 웹이 주소에서 읽는다)
     return {
       ok: true,
-      stamp: { id: row.id, region: region ?? '', date: row.createdAt.toISOString().slice(0, 10) },
+      stamp: { id: row.id, region: region ?? '', date: kstDate(row.createdAt) },
       ...receipt,
     };
   });
@@ -51,6 +56,6 @@ export async function receiptRoutes(app: FastifyInstance) {
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
     const rows = await getDb().select({ id: receiptStamps.id, region: receiptStamps.region, createdAt: receiptStamps.createdAt })
       .from(receiptStamps).where(eq(receiptStamps.userId, user.id)).orderBy(asc(receiptStamps.createdAt));
-    return { stamps: rows.map((r) => ({ id: r.id, region: r.region ?? '', date: r.createdAt.toISOString().slice(0, 10) })) };
+    return { stamps: rows.map((r) => ({ id: r.id, region: r.region ?? '', date: kstDate(r.createdAt) })) };
   });
 }
