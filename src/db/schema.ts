@@ -1,4 +1,4 @@
-import { index, pgTable, text, timestamp, uuid, uniqueIndex, geometry } from 'drizzle-orm/pg-core';
+import { index, pgTable, text, timestamp, uuid, uniqueIndex, geometry, date, integer } from 'drizzle-orm/pg-core';
 
 export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -59,3 +59,17 @@ export const residentCards = pgTable('resident_cards', {
   region: text('region').notNull(),
   issuedAt: timestamp('issued_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [uniqueIndex('resident_cards_user_region_unique').on(table.userId, table.region)]);
+
+export const passports = pgTable('passports', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  issuedOn: date('issued_on', { mode: 'string' }).notNull(),
+  seq: integer('seq').notNull(),
+}, (table) => [uniqueIndex('passports_day_seq_unique').on(table.issuedOn, table.seq)]);
+
+export const passportStamps = pgTable('passport_stamps', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  regionId: text('region_id').notNull(),
+  regionName: text('region_name').notNull(),
+  collectedAt: timestamp('collected_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [uniqueIndex('passport_stamps_user_region_unique').on(table.userId, table.regionId)]);
