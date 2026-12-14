@@ -1,11 +1,12 @@
 import type { FastifyInstance } from 'fastify';
-import { and, count, desc, eq, gte, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gte, sql, max } from 'drizzle-orm';
 import { getDb } from '../db/client.js';
 import { guestbookMessages } from '../db/schema.js';
 import { kstDate, sessionUser } from '../common.js';
 import { forbiddenNicknameFragments } from '../nickname/policy.js';
 
 const DAILY_LIMIT = 3;
+const COOLDOWN_MS = 30_000;
 const spot = { type: 'string', pattern: '^[a-z0-9-]{1,40}$' };
 const text = { type: 'string', minLength: 1, maxLength: 200 };
 const color = { type: 'string', pattern: '^#[0-9a-fA-F]{6}$' };
@@ -48,23 +49,25 @@ export async function guestbookRoutes(app: FastifyInstance) {
     if (hasForbiddenWord(message)) return reply.code(400).send({ error: 'unavailable_word' });
 
     const since = new Date(`${kstDate(new Date())}T00:00:00+09:00`);
-    const row = await getDb().transaction(async (tx) => {
+      const result = await getDb().transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`guestbook:${user.id}:${body.spot}`}))`);
-      const [{ value }] = await tx.select({ value: count() }).from(guestbookMessages).where(and(
+      const [{ value, last }] = await tx.select({ value: count(), last: max(guestbookMessages.createdAt) }).from(guestbookMessages).where(and(
         eq(guestbookMessages.userId, user.id), eq(guestbookMessages.spot, body.spot), gte(guestbookMessages.createdAt, since)));
-      if (value >= DAILY_LIMIT) return null;
+      if (value >= DAILY_LIMIT) return 'daily_limit' as const;
+      if (last && Date.now() - last.getTime() < COOLDOWN_MS) return 'cooldown' as const;
       const [created] = await tx.insert(guestbookMessages).values({ ...body, text: message, userId: user.id }).returning();
       return created;
     });
-    if (!row) return reply.code(429).send({ error: 'daily_limit', limit: DAILY_LIMIT });
-    return { message: toMessage(row, user.id) };
+    if (result === 'daily_limit') return reply.code(429).send({ error: 'daily_limit', limit: DAILY_LIMIT });
+    if (result === 'cooldown') return reply.code(429).send({ error: 'cooldown' });
+      return { message: toMessage(result, user.id) };
   });
 
   app.patch<{ Params: { id: string }; Body: { text: string; color: string } }>('/guestbook/:id', {
     schema: { params: { type: 'object', properties: { id: { type: 'string', format: 'uuid' } } }, body: editBody },
   }, async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
-    const user = await sessionUser(request);
+  const user = await sessionUser(request);
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
     const message = request.body.text.trim();
     if (!message) return reply.code(400).send({ error: 'empty_text' });

@@ -36,12 +36,17 @@ try {
   const base = { spot: 'mokpo-station', text: '또 올게요!', color: '#ffffff', angle: 10, radius: 1, height: 0 };
 
   const results = await Promise.all([1, 2, 3, 4].map(() => write('token-a', base)));
-  assert.deepEqual(results.map((r) => r.statusCode).sort(), [200, 200, 200, 429]);
+  assert.deepEqual(results.map((r) => r.statusCode).sort(), [200, 429, 429, 429]);
+  assert.ok(results.filter((r) => r.statusCode === 429).every((r) => r.json().error === 'cooldown'));
   assert.equal((await write('token-a', { ...base, spot: 'other-spot' })).statusCode, 200);
   assert.equal((await write('token-b', base)).statusCode, 200);
 
   const mine = results.find((r) => r.statusCode === 200)!.json().message;
   assert.equal(mine.mine, true);
+  for (let n = 0; n < 2; n++) await client.query(
+    "INSERT INTO guestbook_messages (user_id, spot, text, color, angle, radius, height, created_at) SELECT user_id, spot, text, color, angle, radius, height, now() - interval '1 minute' FROM guestbook_messages WHERE id = $1",
+    [mine.id]);
+  assert.equal((await write('token-a', base)).json().error, 'daily_limit');  
   const seenByB = (await list('token-b', '?spot=mokpo-station')).json().messages;
   assert.equal(seenByB.length, 4);
   assert.equal(seenByB.filter((m: { mine: boolean }) => m.mine).length, 1);
