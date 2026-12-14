@@ -1,0 +1,77 @@
+import type { FastifyInstance } from 'fastify';
+import { and, count, desc, eq, gte, sql } from 'drizzle-orm';
+import { getDb } from '../db/client.js';
+import { guestbookMessages } from '../db/schema.js';
+import { kstDate, sessionUser } from '../common.js';
+import { forbiddenNicknameFragments } from '../nickname/policy.js';
+
+const DAILY_LIMIT = 3;
+const spot = { type: 'string', pattern: '^[a-z0-9-]{1,40}$' };
+const text = { type: 'string', minLength: 1, maxLength: 200 };
+const color = { type: 'string', pattern: '^#[0-9a-fA-F]{6}$' };
+const createBody = {
+  type: 'object', additionalProperties: false, required: ['spot', 'text', 'color', 'angle', 'radius', 'height'],
+  properties: { spot, text, color, angle: { type: 'number', minimum: 0, maximum: 360 }, radius: { type: 'number', minimum: 0, maximum: 5 }, height: { type: 'number', minimum: -3, maximum: 3 } },
+};
+const editBody = { type: 'object', additionalProperties: false, required: ['text', 'color'], properties: { text, color } };
+
+type Create = { spot: string; text: string; color: string; angle: number; radius: number; height: number };
+type Row = typeof guestbookMessages.$inferSelect;
+
+const hasForbiddenWord = (value: string) => {
+  const word = value.normalize('NFC').toLowerCase().replace(/\s/g, '');
+  return forbiddenNicknameFragments.some((fragment) => word.includes(fragment));
+};
+const toMessage = (row: Row, userId: string) => ({
+  id: row.id, text: row.text, color: row.color, angle: row.angle, radius: row.radius, height: row.height, mine: row.userId === userId,
+});
+
+export async function guestbookRoutes(app: FastifyInstance) {
+
+  app.get<{ Querystring: { spot?: string } }>('/guestbook', { schema: { querystring: { type: 'object', properties: { spot } } } }, async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const user = await sessionUser(request);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    const rows = await getDb().select().from(guestbookMessages)
+      .where(request.query.spot ? eq(guestbookMessages.spot, request.query.spot) : undefined)
+      .orderBy(desc(guestbookMessages.createdAt)).limit(50);
+    return { messages: rows.map((row) => toMessage(row, user.id)) };
+  });
+
+  app.post<{ Body: Create }>('/guestbook', { schema: { body: createBody } }, async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const user = await sessionUser(request);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    const body = request.body;
+    const message = body.text.trim();
+    if (!message) return reply.code(400).send({ error: 'empty_text' });
+    if (hasForbiddenWord(message)) return reply.code(400).send({ error: 'unavailable_word' });
+
+    const since = new Date(`${kstDate(new Date())}T00:00:00+09:00`);
+    const row = await getDb().transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`guestbook:${user.id}:${body.spot}`}))`);
+      const [{ value }] = await tx.select({ value: count() }).from(guestbookMessages).where(and(
+        eq(guestbookMessages.userId, user.id), eq(guestbookMessages.spot, body.spot), gte(guestbookMessages.createdAt, since)));
+      if (value >= DAILY_LIMIT) return null;
+      const [created] = await tx.insert(guestbookMessages).values({ ...body, text: message, userId: user.id }).returning();
+      return created;
+    });
+    if (!row) return reply.code(429).send({ error: 'daily_limit', limit: DAILY_LIMIT });
+    return { message: toMessage(row, user.id) };
+  });
+
+  app.patch<{ Params: { id: string }; Body: { text: string; color: string } }>('/guestbook/:id', {
+    schema: { params: { type: 'object', properties: { id: { type: 'string', format: 'uuid' } } }, body: editBody },
+  }, async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const user = await sessionUser(request);
+    if (!user) return reply.code(401).send({ error: 'unauthorized' });
+    const message = request.body.text.trim();
+    if (!message) return reply.code(400).send({ error: 'empty_text' });
+    if (hasForbiddenWord(message)) return reply.code(400).send({ error: 'unavailable_word' });
+    const [row] = await getDb().update(guestbookMessages).set({ text: message, color: request.body.color })
+      .where(and(eq(guestbookMessages.id, request.params.id), eq(guestbookMessages.userId, user.id))).returning();
+    if (!row) return reply.code(404).send({ error: 'not_found' });
+    return { message: toMessage(row, user.id) };
+  });
+}
