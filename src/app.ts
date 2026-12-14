@@ -6,6 +6,7 @@ import { nicknameRoutes } from './nickname/routes.js';
 import { receiptRoutes } from './receipts/routes.js';
 import { passportRoutes } from './passport/routes.js';
 import { residentCardRoutes } from './resident-cards/routes.js';
+import { guestbookRoutes } from './guestbook/routes.js';
 
 import { courseRoutes } from './courses/routes.js';
 
@@ -26,6 +27,7 @@ export function buildApp() {
   app.register(receiptRoutes);
   app.register(residentCardRoutes);
   app.register(passportRoutes);
+  app.register(guestbookRoutes);
 
   app.get('/health', async () => ({ status: 'ok' }));
 

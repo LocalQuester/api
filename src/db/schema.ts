@@ -1,4 +1,4 @@
-import { index, pgTable, text, timestamp, uuid, uniqueIndex, geometry, date, integer } from 'drizzle-orm/pg-core';
+import { index, pgTable, text, timestamp, uuid, uniqueIndex, geometry, date, integer, doublePrecision } from 'drizzle-orm/pg-core';
 
 export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -73,3 +73,18 @@ export const passportStamps = pgTable('passport_stamps', {
   regionName: text('region_name').notNull(),
   collectedAt: timestamp('collected_at', { withTimezone: true }).defaultNow().notNull(),
 }, (table) => [uniqueIndex('passport_stamps_user_region_unique').on(table.userId, table.regionId)]);
+
+export const guestbookMessages = pgTable('guestbook_messages', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  spot: text('spot').notNull(),
+  text: text('text').notNull(),
+  color: text('color').notNull(),
+  angle: doublePrecision('angle').notNull(),
+  radius: doublePrecision('radius').notNull(),
+  height: doublePrecision('height').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+}, (table) => [
+  index('guestbook_messages_spot_created_idx').on(table.spot, table.createdAt),
+  index('guestbook_messages_created_idx').on(table.createdAt),
+]);
