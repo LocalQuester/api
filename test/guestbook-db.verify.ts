@@ -33,24 +33,26 @@ try {
   const auth = (token: string) => ({ authorization: `Bearer ${token}` });
   const write = (token: string, payload: object) => app.inject({ method: 'POST', url: '/guestbook', headers: auth(token), payload });
   const list = (token: string, query = '') => app.inject({ method: 'GET', url: `/guestbook${query}`, headers: auth(token) });
-  const base = { spot: 'mokpo-station', text: '또 올게요!', color: '#ffffff', angle: 10, radius: 1, height: 0 };
+  const base = { spot: '32380', text: '또 올게요!', color: '#ffffff', angle: 10, radius: 1, height: 0 };
 
   const results = await Promise.all([1, 2, 3, 4].map(() => write('token-a', base)));
   assert.deepEqual(results.map((r) => r.statusCode).sort(), [200, 429, 429, 429]);
   assert.ok(results.filter((r) => r.statusCode === 429).every((r) => r.json().error === 'cooldown'));
-  assert.equal((await write('token-a', { ...base, spot: 'other-spot' })).statusCode, 200);
+  assert.equal((await write('token-a', { ...base, spot: '32400' })).json().error, 'cooldown');
   assert.equal((await write('token-b', base)).statusCode, 200);
 
   const mine = results.find((r) => r.statusCode === 200)!.json().message;
   assert.equal(mine.mine, true);
   for (let n = 0; n < 2; n++) await client.query(
-    "INSERT INTO guestbook_messages (user_id, spot, text, color, angle, radius, height, created_at) SELECT user_id, spot, text, color, angle, radius, height, now() - interval '1 minute' FROM guestbook_messages WHERE id = $1",
+    "INSERT INTO guestbook_messages (user_id, spot, text, color, angle, radius, height, created_at) SELECT user_id, spot, text, color, angle, radius, height, now() FROM guestbook_messages WHERE id = $1",
     [mine.id]);
   assert.equal((await write('token-a', base)).json().error, 'daily_limit');  
-  const seenByB = (await list('token-b', '?spot=mokpo-station')).json().messages;
+  const seenByB = (await list('token-b', '?spot=32380')).json().messages;
   assert.equal(seenByB.length, 4);
   assert.equal(seenByB.filter((m: { mine: boolean }) => m.mine).length, 1);
-  assert.equal((await list('token-b')).json().messages.length, 5);
+  assert.equal((await list('token-b')).statusCode, 400);
+  const unknown = await list('token-b', '?spot=99999');
+  assert.deepEqual([unknown.statusCode, unknown.json()], [400, { error: 'invalid_spot' }]);
 
   const edit = (token: string, payload: object) => app.inject({ method: 'PATCH', url: `/guestbook/${mine.id}`, headers: auth(token), payload });
   assert.equal((await edit('token-b', { text: '남의 글', color: '#000000' })).statusCode, 404);
@@ -59,10 +61,15 @@ try {
 
   assert.equal((await write('token-b', { ...base, text: '씨 발' })).json().error, 'unavailable_word');
   assert.equal((await edit('token-a', { text: 'FUCK', color: '#ffffff' })).json().error, 'unavailable_word');
-  assert.equal((await app.inject({ method: 'GET', url: '/guestbook' })).statusCode, 401);
-  for (const payload of [{ ...base, spot: 'Bad Spot' }, { ...base, text: '' }, { ...base, text: 'x'.repeat(201) }, { ...base, color: 'red' }, { ...base, radius: 9 }]) {
+  assert.equal((await app.inject({ method: 'GET', url: '/guestbook?spot=32380' })).statusCode, 401);
+  for (const payload of [{ ...base, spot: 'Bad Spot' }, { ...base, spot: '99999' }, { ...base, spot: 'mokpo-station' }, { ...base, text: '' }, { ...base, text: 'x'.repeat(201) }, { ...base, color: 'red' }, { ...base, radius: 9 }]) {
     assert.equal((await write('token-b', payload)).statusCode, 400, JSON.stringify(payload));
   }
+  await client.query(
+    "INSERT INTO guestbook_messages (user_id, spot, text, color, angle, radius, height, created_at) SELECT user_id, s, text, color, angle, radius, height, now() FROM guestbook_messages, unnest($2::text[]) s WHERE user_id = (SELECT user_id FROM sessions WHERE token_hash = $1)",
+    [hashToken('token-b'), ['32400', '32400', '32070', '32070', '32410', '32410', '32330', '32330']]);
+  const capped = await write('token-b', { ...base, spot: '32350' });
+  assert.deepEqual([capped.statusCode, capped.json()], [429, { error: 'daily_limit', limit: 9 }]);
   console.log('Guestbook daily limit, spot listing, ownership, profanity and body validation verified');
 } finally {
   await app.close();

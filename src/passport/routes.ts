@@ -3,6 +3,7 @@ import { asc, eq, max, sql } from 'drizzle-orm';
 import { getDb } from '../db/client.js';
 import { passports, passportStamps } from '../db/schema.js';
 import { kstDate, sessionUser } from '../common.js';
+import { regionNames } from './regions.js';
 
 const name = { type: 'string', minLength: 1, maxLength: 50 };
 const body = { type: 'object', required: ['regionId', 'regionName'], additionalProperties: false, properties: { regionId: name, regionName: name } };
@@ -33,8 +34,8 @@ export async function passportRoutes(app: FastifyInstance) {
     const user = await sessionUser(request);
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
     const regionId = request.body.regionId.trim();
-    const regionName = request.body.regionName.trim();
-    if (!regionId || !regionName) return reply.code(400).send({ error: 'invalid_region' });
+    if (!Object.hasOwn(regionNames, regionId)) return reply.code(400).send({ error: 'invalid_region' });
+    const regionName = regionNames[regionId];
 
     await getDb().transaction(async (tx) => {
       await tx.insert(passportStamps).values({ userId: user.id, regionId, regionName }).onConflictDoNothing();

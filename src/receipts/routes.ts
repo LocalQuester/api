@@ -28,8 +28,11 @@ export async function receiptRoutes(app: FastifyInstance) {
     const file = await request.file();
     if (!file) return reply.code(400).send({ ok: false, reason: 'invalid-image' });
     const image = await file.toBuffer();
+    const format = image.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])) ? 'jpg'
+      : image.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? 'png' : null;
+    if (!format) return reply.code(400).send({ ok: false, reason: 'invalid-image' });
 
-    const receipt = await readReceipt(image, file.mimetype === 'image/png' ? 'png' : 'jpg').catch(() => null);
+    const receipt = await readReceipt(image, format).catch(() => null);
     if (!receipt?.bizNum || !receipt.paidAt) return reply.code(422).send({ ok: false, reason: 'unreadable' });
     const regions = request.query.region?.split(',').map((r) => r.trim()).filter(Boolean) ?? [];
     const region = regions.find((r) => r.length <= 50 && inRegion(receipt.address ?? '', r));

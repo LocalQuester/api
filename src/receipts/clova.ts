@@ -18,13 +18,15 @@ export async function readReceipt(image: Buffer, format: string) {
   if (!response.ok) throw new Error('ocr_failed');
   const r = (await response.json()).images?.[0]?.receipt?.result;
   if (!r) return null;
+  const date = (r.paymentInfo?.date?.text as string | undefined)?.replace(/\D/g, '');
+  const time = (r.paymentInfo?.time?.text as string | undefined)?.replace(/\D/g, '');
+  const confirmNum = (r.paymentInfo?.confirmNum?.text as string | undefined)?.replace(/\D/g, '');
 
   return {
     storeName: r.storeInfo?.name?.text as string | undefined,
-    bizNum: (r.storeInfo?.bizNum?.text as string | undefined)?.replace(/\D/g, ''),
+    bizNum: (r.storeInfo?.bizNum?.text as string | undefined)?.replace(/\D/g, '').match(/^\d{10}$/)?.[0],
     address: (r.storeInfo?.addresses as Field[] | undefined)?.[0]?.text,
-    paidAt: ([r.paymentInfo?.date?.text, r.paymentInfo?.time?.text].join('')
-      || r.paymentInfo?.confirmNum?.text || '').replace(/\D/g, ''),
+    paidAt: date && time ? date + time : confirmNum ? `${date ?? ''}A${confirmNum}` : '',
     items: ((r.subResults ?? []) as { items?: Item[] }[]).flatMap((s) => s.items ?? [])
       .map((i) => ({ name: i.name?.text ?? '', price: i.price?.price?.text })),
     total: r.totalPrice?.price?.text as string | undefined,

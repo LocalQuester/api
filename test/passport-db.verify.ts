@@ -32,7 +32,7 @@ try {
   }
   process.env.DATABASE_URL = temporaryUrl.toString();
   const stamp = (token: string, payload: unknown) => app.inject({ method: 'POST', url: '/passport/stamps', headers: { authorization: `Bearer ${token}` }, payload: payload as object });
-  const goseong = { regionId: 'goseong-gw', regionName: '강원 고성군' };
+  const goseong = { regionId: '32400', regionName: '강원 고성군' };
 
   const [a, b] = await Promise.all([stamp('token-a', goseong), stamp('token-b', goseong)]);
   assert.equal(a.statusCode, 200);
@@ -42,9 +42,11 @@ try {
 
   const again = await stamp('token-a', goseong);
   assert.deepEqual(again.json(), a.json());
-  const second = await stamp('token-a', { regionId: 'yanggu', regionName: '강원 양구군' });
+  const second = await stamp('token-a', { regionId: '32380', regionName: '아무 이름' });
   assert.equal(second.json().number, a.json().number);
   assert.equal(second.json().stamps.length, 2);
+  assert.equal(second.json().stamps[1].regionName, '양구군');
+  assert.equal((await stamp('token-a', { regionId: 'unknown-region', regionName: '가짜' })).statusCode, 400);
 
   assert.equal((await app.inject({ method: 'GET', url: '/passport' })).statusCode, 401);
   for (const payload of [{ regionId: 'a' }, { regionId: 'a', regionName: '', extra: 1 }, { regionId: 'a', regionName: 'x'.repeat(51) }]) {
