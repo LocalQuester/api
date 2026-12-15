@@ -52,17 +52,18 @@ export async function guestbookRoutes(app: FastifyInstance) {
     if (!message) return reply.code(400).send({ error: 'empty_text' });
     if (hasForbiddenWord(message)) return reply.code(400).send({ error: 'unavailable_word' });
 
-    const since = new Date(`${kstDate(new Date())}T00:00:00+09:00`);
       const result = await getDb().transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`guestbook:${user.id}`}))`);
+      const now = new Date();
+      const since = new Date(`${kstDate(now)}T00:00:00+09:00`);
       const [{ value, total, last }] = await tx.select({
         value: count(sql`case when ${guestbookMessages.spot} = ${body.spot} and ${gte(guestbookMessages.createdAt, since)} then 1 end`),
         total: count(sql`case when ${gte(guestbookMessages.createdAt, since)} then 1 end`), last: max(guestbookMessages.createdAt),
       }).from(guestbookMessages).where(eq(guestbookMessages.userId, user.id));
       if (value >= DAILY_LIMIT) return 'daily_limit' as const;
       if (total >= USER_DAILY_LIMIT) return 'user_daily_limit' as const;
-      if (last && Date.now() - last.getTime() < COOLDOWN_MS) return 'cooldown' as const;
-      const [created] = await tx.insert(guestbookMessages).values({ ...body, text: message, userId: user.id }).returning();
+      if (last && now.getTime() - last.getTime() < COOLDOWN_MS) return 'cooldown' as const;
+      const [created] = await tx.insert(guestbookMessages).values({ ...body, text: message, userId: user.id, createdAt: now }).returning();
       return created;
     });
     if (result === 'daily_limit') return reply.code(429).send({ error: 'daily_limit', limit: DAILY_LIMIT });
