@@ -26,7 +26,7 @@ export async function readReceipt(image: Buffer, format: string) {
     storeName: r.storeInfo?.name?.text as string | undefined,
     bizNum: (r.storeInfo?.bizNum?.text as string | undefined)?.replace(/\D/g, '').match(/^\d{10}$/)?.[0],
     address: (r.storeInfo?.addresses as Field[] | undefined)?.[0]?.text,
-    paidAt: date && time ? date + time : confirmNum ? (date ?? '') + confirmNum : '',
+    paidAt: date && time ? date + time : confirmNum ? `${date ?? ''}A${confirmNum}` : '',
     items: ((r.subResults ?? []) as { items?: Item[] }[]).flatMap((s) => s.items ?? [])
       .map((i) => ({ name: i.name?.text ?? '', price: i.price?.price?.text })),
     total: r.totalPrice?.price?.text as string | undefined,
