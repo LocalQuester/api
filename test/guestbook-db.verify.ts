@@ -44,7 +44,7 @@ try {
   const mine = results.find((r) => r.statusCode === 200)!.json().message;
   assert.equal(mine.mine, true);
   for (let n = 0; n < 2; n++) await client.query(
-    "INSERT INTO guestbook_messages (user_id, spot, text, color, angle, radius, height, created_at) SELECT user_id, spot, text, color, angle, radius, height, now() - interval '1 minute' FROM guestbook_messages WHERE id = $1",
+    "INSERT INTO guestbook_messages (user_id, spot, text, color, angle, radius, height, created_at) SELECT user_id, spot, text, color, angle, radius, height, now() FROM guestbook_messages WHERE id = $1",
     [mine.id]);
   assert.equal((await write('token-a', base)).json().error, 'daily_limit');  
   const seenByB = (await list('token-b', '?spot=mokpo-station')).json().messages;
@@ -64,7 +64,7 @@ try {
     assert.equal((await write('token-b', payload)).statusCode, 400, JSON.stringify(payload));
   }
   await client.query(
-    "INSERT INTO guestbook_messages (user_id, spot, text, color, angle, radius, height, created_at) SELECT user_id, 'spot-' || n, text, color, angle, radius, height, now() - interval '1 minute' FROM guestbook_messages, generate_series(1, 8) n WHERE user_id = (SELECT user_id FROM sessions WHERE token_hash = $1)",
+    "INSERT INTO guestbook_messages (user_id, spot, text, color, angle, radius, height, created_at) SELECT user_id, 'spot-' || n, text, color, angle, radius, height, now() FROM guestbook_messages, generate_series(1, 8) n WHERE user_id = (SELECT user_id FROM sessions WHERE token_hash = $1)",
     [hashToken('token-b')]);
   const capped = await write('token-b', { ...base, spot: 'fresh-spot' });
   assert.deepEqual([capped.statusCode, capped.json()], [429, { error: 'daily_limit', limit: 9 }]);

@@ -1,3 +1,5 @@
+const demoRegions: Record<string, string> = { 'dev-11080': '성북구 (테스트)', 'dev-11110': '노원구 (테스트)' };
+
 export const regionNames: Record<string, string> = {
   '36390': '강진군',
   '36350': '고흥군',
@@ -91,5 +93,5 @@ export const regionNames: Record<string, string> = {
   '38320': '함안군',
   '38380': '함양군',
   '38400': '합천군',
-  ...(process.env.NODE_ENV !== 'production' && { 'dev-11080': '성북구 (테스트)', 'dev-11110': '노원구 (테스트)' }),
+  ...Object.fromEntries(Object.entries(demoRegions).filter(([id]) => process.env.DEMO_REGION_ID?.split(',').map((s) => s.trim()).includes(id))),
 };
