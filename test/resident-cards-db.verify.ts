@@ -65,7 +65,8 @@ try {
   assert.ok(!inRegion('강원 고성군', '없는도 고성군'));
   assert.ok(!inRegion('서울특별시 강동구 천호대로 1', '동구'));
   assert.ok(!inRegion('서울특별시 강서구 공항대로 1', '서구'));
-  assert.ok(inRegion('부산광역시 동구 중앙대로 1', '동구'));
+  assert.ok(inRegion('부산광역시 동구 중앙대로 1', '부산 동구'));
+  assert.ok(!inRegion('대구광역시 동구 동대구로 1', '부산 동구'));
   console.log('Resident card issuing, region dedup, body validation and region matching verified');
 } finally {
   await app.close();

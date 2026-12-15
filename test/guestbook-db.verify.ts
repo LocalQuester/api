@@ -38,7 +38,7 @@ try {
   const results = await Promise.all([1, 2, 3, 4].map(() => write('token-a', base)));
   assert.deepEqual(results.map((r) => r.statusCode).sort(), [200, 429, 429, 429]);
   assert.ok(results.filter((r) => r.statusCode === 429).every((r) => r.json().error === 'cooldown'));
-  assert.equal((await write('token-a', { ...base, spot: 'other-spot' })).statusCode, 200);
+  assert.equal((await write('token-a', { ...base, spot: 'other-spot' })).json().error, 'cooldown');
   assert.equal((await write('token-b', base)).statusCode, 200);
 
   const mine = results.find((r) => r.statusCode === 200)!.json().message;
@@ -50,7 +50,7 @@ try {
   const seenByB = (await list('token-b', '?spot=mokpo-station')).json().messages;
   assert.equal(seenByB.length, 4);
   assert.equal(seenByB.filter((m: { mine: boolean }) => m.mine).length, 1);
-  assert.equal((await list('token-b')).json().messages.length, 5);
+  assert.equal((await list('token-b')).json().messages.length, 4);
 
   const edit = (token: string, payload: object) => app.inject({ method: 'PATCH', url: `/guestbook/${mine.id}`, headers: auth(token), payload });
   assert.equal((await edit('token-b', { text: '남의 글', color: '#000000' })).statusCode, 404);
@@ -63,6 +63,11 @@ try {
   for (const payload of [{ ...base, spot: 'Bad Spot' }, { ...base, text: '' }, { ...base, text: 'x'.repeat(201) }, { ...base, color: 'red' }, { ...base, radius: 9 }]) {
     assert.equal((await write('token-b', payload)).statusCode, 400, JSON.stringify(payload));
   }
+  await client.query(
+    "INSERT INTO guestbook_messages (user_id, spot, text, color, angle, radius, height, created_at) SELECT user_id, 'spot-' || n, text, color, angle, radius, height, now() - interval '1 minute' FROM guestbook_messages, generate_series(1, 8) n WHERE user_id = (SELECT user_id FROM sessions WHERE token_hash = $1)",
+    [hashToken('token-b')]);
+  const capped = await write('token-b', { ...base, spot: 'fresh-spot' });
+  assert.deepEqual([capped.statusCode, capped.json()], [429, { error: 'daily_limit', limit: 9 }]);
   console.log('Guestbook daily limit, spot listing, ownership, profanity and body validation verified');
 } finally {
   await app.close();

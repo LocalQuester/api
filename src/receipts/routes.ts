@@ -26,7 +26,7 @@ export async function receiptRoutes(app: FastifyInstance) {
     if (!user) return reply.code(401).send({ ok: false, reason: 'unauthorized' });
 
     const file = await request.file();
-    if (!file) return reply.code(400).send({ ok: false, reason: 'invalid-image' });
+    if (!file || !['image/jpeg', 'image/png'].includes(file.mimetype)) return reply.code(400).send({ ok: false, reason: 'invalid-image' });
     const image = await file.toBuffer();
 
     const receipt = await readReceipt(image, file.mimetype === 'image/png' ? 'png' : 'jpg').catch(() => null);
