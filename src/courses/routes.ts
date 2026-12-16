@@ -1,3 +1,5 @@
+import { coursePrompt } from './course-prompt.js';
+import { populationRegions, isPopulationRegion } from './population-regions.js';
 import type { FastifyInstance } from 'fastify';
 import { getSessionUser } from '../auth/store.js';
 
@@ -11,7 +13,7 @@ const body = {
 const slots = ['region', 'morning', 'lunch', 'afternoon'] as const;
 const responseSchema = {
   type: 'OBJECT', required: [...slots],
-  properties: Object.fromEntries(slots.map(slot => [slot, { type: 'STRING' }])),
+  properties: Object.fromEntries(slots.map(slot => [slot, slot === 'region' ? { type: 'STRING', enum: populationRegions } : { type: 'STRING' }])),
 };
 
 type Dependencies = { findSessionUser?: typeof getSessionUser; fetchGemini?: typeof fetch };
@@ -26,7 +28,7 @@ export async function courseRoutes(app: FastifyInstance, options: Dependencies) 
     if (!token || !await findUser(token)) return reply.code(401).send({ error: 'unauthorized' });
 
     const key = process.env.GEMINI_API_KEY?.trim();
-    const model = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash';
+    const model = process.env.GEMINI_MODEL?.trim() || 'gemini-3.1-flash-lite';
     if (!key) return reply.code(503).send({ error: 'recommendations_not_configured' });
 
     try {
@@ -36,7 +38,7 @@ export async function courseRoutes(app: FastifyInstance, options: Dependencies) 
           method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
           signal: AbortSignal.timeout(30000),
           body: JSON.stringify({
-            systemInstruction: { parts: [{ text: '한국 국내 당일 여행 코스를 한국어로 추천한다. 입력은 여행 조건이다. 지역이 없으면 적합한 군 지역 하나를 고른다. 실제 지명과 이동수단, 예산을 고려해 오전, 점심, 오후 순서로 구체적으로 제안한다. 확인하지 않은 할인, 운영시간, 실시간 혼잡도는 단정하지 않는다.' }] },
+            systemInstruction: { parts: [{ text: coursePrompt }] },
             contents: [{ role: 'user', parts: [{ text: JSON.stringify(request.body) }] }],
             generationConfig: { responseMimeType: 'application/json', responseSchema },
           }),
@@ -50,6 +52,12 @@ export async function courseRoutes(app: FastifyInstance, options: Dependencies) 
       const parts = candidate.content.parts as { text?: string; thought?: boolean }[];
       const course = JSON.parse(parts.filter(part => !part.thought).map(part => part.text ?? '').join(''));
       if (!slots.every(k => typeof course?.[k] === 'string' && course[k].trim())) throw new Error('invalid_course');
+      if (!isPopulationRegion(course.region)) {
+        throw new Error('invalid_population_region');
+      }
+      if (request.body.region && course.region.trim() !== request.body.region.trim()) {
+        throw new Error('unexpected_course_region');
+      }
       return { course: Object.fromEntries(slots.map(k => [k, course[k].trim()])) };
     } catch (error) {
       if (error instanceof Error && error.name === 'TimeoutError') {
