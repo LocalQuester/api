@@ -38,6 +38,9 @@
     "typescript-eslint": "^8.73.0"
   },
   "overrides": {
-    "esbuild": "0.25.12"
+    "esbuild": "0.25.12",
+    "tsx": {
+      "esbuild": "0.28.2"
+    }
   }
 }
