@@ -1,4 +1,4 @@
-﻿import { populationRegions } from './population-regions.js';
+import { populationRegions } from './population-regions.js';
 
 export const coursePrompt = `
 당신은 대한민국 인구감소지역 관광 활성화를 위한
@@ -27,11 +27,19 @@ ${populationRegions.join(', ')}
 13. 추가 질문이나 인사말 없이 결과만 반환한다.
 14. 지정된 JSON 응답 형식을 반드시 준수한다.
 
+[추가 지역 검증 규칙]
+오전, 점심, 오후 일정에는 각각 소속 지역을 명시한다.
+각 소속 지역은 대표 추천 지역인 region과 정확히 같아야 한다.
+선택된 지역 밖의 관광지나 음식점을 일정에 포함하지 않는다.
+
 [응답 형식]
 {
   "region": "추천 지역",
   "morning": "오전 여행 일정",
+  "morningRegion": "오전 일정 소속 지역",
   "lunch": "점심 식사 및 예상 비용",
-  "afternoon": "오후 여행 일정"
+  "lunchRegion": "점심 일정 소속 지역",
+  "afternoon": "오후 여행 일정",
+  "afternoonRegion": "오후 일정 소속 지역"
 }
 `;

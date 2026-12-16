@@ -21,3 +21,34 @@ export function isPopulationRegion(region: unknown): region is string {
   return typeof region === 'string'
     && populationRegions.includes(region.trim());
 }
+
+export function normalizePopulationRegion(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+
+  const region = value.trim().replace(/\s+/g, ' ');
+
+  const normalized = region
+    .replace(/^강원특별자치도\s+/, '강원 ')
+    .replace(/^전북특별자치도\s+/, '전북 ')
+    .replace(/^강원도\s+/, '강원 ')
+    .replace(/^경기도\s+/, '경기 ')
+    .replace(/^충청북도\s+/, '충북 ')
+    .replace(/^충청남도\s+/, '충남 ')
+    .replace(/^전라북도\s+/, '전북 ')
+    .replace(/^전라남도\s+/, '전남 ')
+    .replace(/^경상북도\s+/, '경북 ')
+    .replace(/^경상남도\s+/, '경남 ')
+    .replace(/^부산광역시\s+/, '부산 ')
+    .replace(/^대구광역시\s+/, '대구 ')
+    .replace(/^인천광역시\s+/, '인천 ');
+
+  if (isPopulationRegion(normalized)) {
+    return normalized;
+  }
+
+  const matches = populationRegions.filter(
+    item => item.split(' ').slice(1).join(' ') === normalized
+  );
+
+  return matches.length === 1 ? matches[0] : null;
+}

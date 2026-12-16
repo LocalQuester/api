@@ -1,5 +1,5 @@
 import { coursePrompt } from './course-prompt.js';
-import { populationRegions, isPopulationRegion } from './population-regions.js';
+import { populationRegions, isPopulationRegion, normalizePopulationRegion } from './population-regions.js';
 import type { FastifyInstance } from 'fastify';
 import { getSessionUser } from '../auth/store.js';
 
@@ -11,9 +11,18 @@ const body = {
   properties: { purpose: textField, companions: textField, transport: textField, budget: textField, region: textField },
 };
 const slots = ['region', 'morning', 'lunch', 'afternoon'] as const;
+const regionSlots = ['morningRegion', 'lunchRegion', 'afternoonRegion'] as const;
 const responseSchema = {
-  type: 'OBJECT', required: [...slots],
-  properties: Object.fromEntries(slots.map(slot => [slot, slot === 'region' ? { type: 'STRING', enum: populationRegions } : { type: 'STRING' }])),
+  type: 'OBJECT',
+  required: [...slots, ...regionSlots],
+  properties: Object.fromEntries(
+    [...slots, ...regionSlots].map(slot => [
+      slot,
+      slot === 'region' || regionSlots.some(key => key === slot)
+        ? { type: 'STRING', enum: populationRegions }
+        : { type: 'STRING' },
+    ]),
+  ),
 };
 
 type Dependencies = { findSessionUser?: typeof getSessionUser; fetchGemini?: typeof fetch };
@@ -27,6 +36,19 @@ export async function courseRoutes(app: FastifyInstance, options: Dependencies) 
     const token = header?.startsWith('Bearer ') ? header.slice(7) : '';
     if (!token || !await findUser(token)) return reply.code(401).send({ error: 'unauthorized' });
 
+    const requestedRegion = request.body.region
+      ? normalizePopulationRegion(request.body.region)
+      : undefined;
+
+    if (request.body.region && !requestedRegion) {
+      return reply.code(400).send({ error: 'invalid_population_region' });
+    }
+
+    const preferences = {
+      ...request.body,
+      ...(requestedRegion ? { region: requestedRegion } : {}),
+    };
+
     const key = process.env.GEMINI_API_KEY?.trim();
     const model = process.env.GEMINI_MODEL?.trim() || 'gemini-3.1-flash-lite';
     if (!key) return reply.code(503).send({ error: 'recommendations_not_configured' });
@@ -39,7 +61,7 @@ export async function courseRoutes(app: FastifyInstance, options: Dependencies) 
           signal: AbortSignal.timeout(30000),
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: coursePrompt }] },
-            contents: [{ role: 'user', parts: [{ text: JSON.stringify(request.body) }] }],
+            contents: [{ role: 'user', parts: [{ text: JSON.stringify(preferences) }] }],
             generationConfig: { responseMimeType: 'application/json', responseSchema },
           }),
         },
@@ -55,8 +77,18 @@ export async function courseRoutes(app: FastifyInstance, options: Dependencies) 
       if (!isPopulationRegion(course.region)) {
         throw new Error('invalid_population_region');
       }
-      if (request.body.region && course.region.trim() !== request.body.region.trim()) {
+      if (requestedRegion && course.region.trim() !== requestedRegion) {
         throw new Error('unexpected_course_region');
+      }
+      for (const slot of regionSlots) {
+        const slotRegion = course[slot];
+
+        if (
+          !isPopulationRegion(slotRegion) ||
+          slotRegion.trim() !== course.region.trim()
+        ) {
+          throw new Error('invalid_course_slot_region');
+        }
       }
       return { course: Object.fromEntries(slots.map(k => [k, course[k].trim()])) };
     } catch (error) {
