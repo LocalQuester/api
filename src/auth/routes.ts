@@ -1,7 +1,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { authorizationUrl, fetchProfile, isProvider } from './providers.js';
-import { createLoginTicket, deleteSession, exchangeLoginTicket, findOrCreateUser, getSessionUser } from './store.js';
+import { createLoginTicket, deleteSession, exchangeLoginTicket, findOrCreateUser, getAvatarUrl, getSessionUser } from './store.js';
 
 function config() {
   const api = process.env.PUBLIC_API_URL;
@@ -69,7 +69,7 @@ export async function authRoutes(app: FastifyInstance) {
     if (!token) return reply.code(401).send({ error: 'unauthorized' });
     const user = await getSessionUser(token);
     if (!user) return reply.code(401).send({ error: 'unauthorized' });
-    return { user };
+    return { user: { ...user, avatarUrl: await getAvatarUrl(user.id) } };
   });
 
   app.post('/auth/logout', async (request, reply) => {
