@@ -47,9 +47,15 @@ export async function exchangeLoginTicket(ticket: string, verifier: string) {
 
 export async function getSessionUser(token: string) {
   await maintainAuthRecords();
-  const rows = await getDb().select({ id: users.id, displayName: users.displayName, avatarUrl: users.avatarUrl })
+  const rows = await getDb().select({ id: users.id, displayName: users.displayName, nickname: users.nickname })
     .from(sessions).innerJoin(users, eq(sessions.userId, users.id))
     .where(and(eq(sessions.tokenHash, hashToken(token)), gt(sessions.expiresAt, new Date()))).limit(1);
+  return rows[0] ?? null;
+}
+
+export async function getUserProfile(userId: string) {
+  const rows = await getDb().select({ id: users.id, displayName: users.displayName, nickname: users.nickname, avatarUrl: users.avatarUrl })
+    .from(users).where(eq(users.id, userId)).limit(1);
   return rows[0] ?? null;
 }
 

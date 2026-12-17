@@ -54,6 +54,7 @@ try {
   }
 
   await applyMigration('0003_bind-login-ticket.sql');
+  await applyMigration('0004_nickname-policy.sql');
   const user = await client.query('INSERT INTO users DEFAULT VALUES RETURNING id');
   const userId = user.rows[0].id;
   await client.query("INSERT INTO sessions (user_id, token_hash, expires_at) VALUES ($1, 'expired-session', '2010-01-01'), ($1, 'valid-session', '2999-01-01')", [userId]);
