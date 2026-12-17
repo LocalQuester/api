@@ -53,9 +53,10 @@ export async function getSessionUser(token: string) {
   return rows[0] ?? null;
 }
 
-export async function getAvatarUrl(userId: string) {
-  const rows = await getDb().select({ avatarUrl: users.avatarUrl }).from(users).where(eq(users.id, userId)).limit(1);
-  return rows[0]?.avatarUrl ?? null;
+export async function getUserProfile(userId: string) {
+  const rows = await getDb().select({ id: users.id, displayName: users.displayName, nickname: users.nickname, avatarUrl: users.avatarUrl })
+    .from(users).where(eq(users.id, userId)).limit(1);
+  return rows[0] ?? null;
 }
 
 export async function deleteSession(token: string) {
