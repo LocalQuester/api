@@ -27,12 +27,14 @@ if (!identity) {
   const [user] = await db.insert(users).values({ displayName: 'LocalQuester' }).returning({ id: users.id });
   [identity] = await db.insert(identities).values({ userId: user.id, ...key }).returning({ userId: identities.userId });
 }
-await db.delete(guestbookMessages).where(and(eq(guestbookMessages.userId, identity.userId), eq(guestbookMessages.spot, spot)));
-if (entries.length) {
-  await db.insert(guestbookMessages).values(entries.map(({ text, color }, i) => ({
-    userId: identity.userId, spot, text: text.trim(), color,
-    angle: (i * 360 / entries.length + 20) % 360, radius: radii[i % radii.length], height: heights[i % heights.length],
-  })));
-}
+await db.transaction(async (tx) => {
+  await tx.delete(guestbookMessages).where(and(eq(guestbookMessages.userId, identity.userId), eq(guestbookMessages.spot, spot)));
+  if (entries.length) {
+    await tx.insert(guestbookMessages).values(entries.map(({ text, color }, i) => ({
+      userId: identity.userId, spot, text: text.trim(), color,
+      angle: (i * 360 / entries.length + 20) % 360, radius: radii[i % radii.length], height: heights[i % heights.length],
+    })));
+  }
+});
 console.log(`${regionNames[spot]}(${spot}) 방명록에 ${entries.length}개를 넣었어요`);
 await closeDb();
