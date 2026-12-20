@@ -17,6 +17,7 @@
     "db:migrate": "node --env-file-if-exists=.env node_modules/drizzle-kit/bin.cjs migrate",
     "db:check": "node --env-file-if-exists=.env node_modules/drizzle-kit/bin.cjs check",
     "db:verify": "node --env-file-if-exists=.env --import tsx test/migration.verify.ts && node --env-file-if-exists=.env --import tsx test/auth-db.verify.ts && node --env-file-if-exists=.env --import tsx test/nickname-db.verify.ts && node --env-file-if-exists=.env --import tsx test/members-db.verify.ts && node --env-file-if-exists=.env --import tsx test/resident-cards-db.verify.ts && node --env-file-if-exists=.env --import tsx test/passport-db.verify.ts && node --env-file-if-exists=.env --import tsx test/guestbook-db.verify.ts",
+    "seed:guestbook-demo": "node --env-file-if-exists=.env --import tsx scripts/seed-guestbook-demo.ts",
     "db:up": "docker compose up --wait postgres",
     "db:stop": "docker compose stop postgres"
   },
